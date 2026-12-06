@@ -50,7 +50,7 @@ const sample = videoFile ? page('本地竖屏试播', drillPage({
 
 const server = createServer((request, response) => {
   const expectedHost = `127.0.0.1:${server.address().port}`;
-  if (request.headers.host !== expectedHost || request.headers['sec-fetch-site'] === 'cross-site') {
+  if (request.headers.host !== expectedHost) {
     response.writeHead(403).end();
     return;
   }
@@ -60,7 +60,8 @@ const server = createServer((request, response) => {
   }
   const { pathname } = new URL(request.url, 'http://127.0.0.1');
   if (sample && pathname === '/_local/video.mp4') {
-    sendVideo(request, response);
+    if (request.headers['sec-fetch-site'] === 'cross-site') response.writeHead(403).end();
+    else sendVideo(request, response);
     return;
   }
   const name = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
@@ -73,6 +74,7 @@ const server = createServer((request, response) => {
   response.writeHead(content ? 200 : 404, {
     'Content-Type': `${localPage ? 'text/html' : mime[extname(name)] || 'text/html'}; charset=utf-8`,
     'Cache-Control': 'no-store',
+    'X-Frame-Options': 'DENY',
   }).end(request.method === 'HEAD' ? undefined : content ?? files.get('404.html'));
 });
 
