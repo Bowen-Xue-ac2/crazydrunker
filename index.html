@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="按训练目标浏览篮球练习，记录已完成的训练。">
+  <title>{{title}} · 半场</title>
+  {{robots}}
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="半场首页">
+        <span class="brand-ball" aria-hidden="true"></span>
+        <span>半场<span class="brand-en" lang="en">HALFCOURT</span></span>
+      </a>
+      <nav class="main-nav" aria-label="主导航">
+        <a href="/"{{homeNav}}>训练库</a>
+        <a href="/#catalog">训练分类</a>
+      </nav>
+      <div class="progress" aria-live="polite" aria-atomic="true">
+        <span class="progress-icon" aria-hidden="true">✓</span>
+        <span>已完成 <strong id="progress-count">0</strong></span>
+      </div>
+    </div>
+  </header>
+  <main class="shell" id="main">{{content}}</main>
+  <footer class="site-footer">
+    <div class="shell footer-inner"><span>半场 · 篮球训练库</span></div>
+  </footer>
+  <dialog class="reward" id="reward" aria-labelledby="reward-heading">
+    <form method="dialog">
+      <button class="reward-close" aria-label="关闭">×</button>
+      <div class="reward-mark" aria-hidden="true">✓</div>
+      <h2 id="reward-heading">训练已完成</h2>
+      <p>获得 <strong>1</strong> 个训练积分</p>
+      <button class="primary" value="done">继续浏览</button>
+    </form>
+  </dialog>
+  <noscript>启用 JavaScript 后可以记录训练进度。</noscript>
+</body>
+</html>

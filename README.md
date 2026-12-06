@@ -1,4 +1,31 @@
-## Hi there 👋
+# 半场篮球训练库
+
+按技能浏览篮球训练，查看动作步骤和视频，并在当前浏览器记录完成进度。网站在构建时生成目录、分类和动作详情页，每个详情可直接打开。
+
+## 运行
+
+```sh
+npm run build
+npm run preview
+```
+
+预览地址为 `http://127.0.0.1:4173`，静态发布目录为 `dist/`。
+
+## 补充动作与视频
+
+在 [content/drills.mjs](content/drills.mjs) 中通过稳定 ID 补充动作。已有占位使用例如 `handling-1`，新增动作还需要 `categoryId` 和该分类下的 `group`。可填写 `title`、`slug`、`equipment`、`level`、`steps`、`tips` 及 `video`。步骤和提示均为字符串数组。替换占位时沿用 ID 可保留完成记录。
+
+| 媒体来源 | `video` 字段 |
+| --- | --- |
+| B 站 | `{ provider: 'bilibili', id: '视频BV号' }` |
+| YouTube | `{ provider: 'youtube', id: '视频ID' }` |
+| 自管 MP4 | `{ provider: 'mp4', src: 'https://媒体域名/视频.mp4' }` |
+
+视频默认采用 9:16 播放区域。横屏素材可加 `orientation: 'landscape'`。用本机文件试播时运行 `npm run preview -- "<本地MP4路径>"`，再打开输出的本地试播地址。服务只监听本机，生成的发布文件不包含试播页或样片。
+
+## 发布
+
+在 Cloudflare Workers Static Assets 中发布 `npm run build` 生成的 `dist/`，路由模式使用静态站方式，未匹配路径返回 `404.html`。样片以外的正式教学视频可使用 B 站、YouTube 或独立媒体域名。
 
 <!--
 **crazydrunker/crazydrunker** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
