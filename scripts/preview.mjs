@@ -49,6 +49,11 @@ const sample = videoFile ? page('本地竖屏试播', drillPage({
 }, { localPreview: true }), { noindex: true }) : null;
 
 const server = createServer((request, response) => {
+  const expectedHost = `127.0.0.1:${server.address().port}`;
+  if (request.headers.host !== expectedHost || request.headers['sec-fetch-site'] === 'cross-site') {
+    response.writeHead(403).end();
+    return;
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
