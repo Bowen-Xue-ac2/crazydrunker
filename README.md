@@ -25,7 +25,9 @@ npm run preview
 
 ## 发布
 
-在 Cloudflare Workers Static Assets 中发布 `npm run build` 生成的 `dist/`，路由模式使用静态站方式，未匹配路径返回 `404.html`。样片以外的正式教学视频可使用 B 站、YouTube 或独立媒体域名。
+正式站点是 [crazydrunker-halfcourt.pages.dev](https://crazydrunker-halfcourt.pages.dev/)，使用 Cloudflare Pages Direct Upload。以 GitHub 的 `main` 为发布源，运行 `npm run build` 后将 `dist/` 上传至 `crazydrunker-halfcourt` 项目的生产分支，并关联对应的提交。仓库推送后还需完成这一步。
+
+公开的教学视频可使用 B 站、YouTube 或独立媒体域名。
 
 <!--
 **crazydrunker/crazydrunker** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.

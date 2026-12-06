@@ -17,11 +17,13 @@ function setupRails() {
     const rail = section.querySelector('.drill-rail');
     const [previous, next] = section.querySelectorAll('.rail-button');
     function update() {
-      previous.disabled = rail.scrollLeft <= 1;
-      next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1;
+      previous.setAttribute('aria-disabled', String(rail.scrollLeft <= 1));
+      next.setAttribute('aria-disabled', String(rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1));
     }
     for (const button of [previous, next]) {
+      button.hidden = false;
       button.addEventListener('click', () => {
+        if (button.getAttribute('aria-disabled') === 'true') return;
         rail.scrollBy({ left: Number(button.dataset.direction) * rail.clientWidth * 0.7 });
       });
     }
@@ -61,6 +63,11 @@ window.addEventListener('resize', () => {
   for (const rail of document.querySelectorAll('.drill-rail')) rail.dispatchEvent(new Event('scroll'));
 });
 window.addEventListener('pageshow', () => {
+  completed = readProgress();
+  updateProgress();
+});
+window.addEventListener('storage', event => {
+  if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null)) return;
   completed = readProgress();
   updateProgress();
 });

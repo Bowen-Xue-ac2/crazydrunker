@@ -109,8 +109,8 @@ function categoryRail(category) {
       </div>
       <div class="section-actions">
         <a class="more-link" href="${categoryUrl(category)}">分类详情 <span aria-hidden="true">↗</span></a>
-        <button class="rail-button" data-direction="-1" aria-label="向左浏览${category.name}训练" disabled>←</button>
-        <button class="rail-button" data-direction="1" aria-label="向右浏览${category.name}训练">→</button>
+        <button type="button" class="rail-button" data-direction="-1" aria-label="向左浏览${category.name}训练" hidden>←</button>
+        <button type="button" class="rail-button" data-direction="1" aria-label="向右浏览${category.name}训练" hidden>→</button>
       </div>
     </div>
     <ul class="drill-rail" tabindex="0" aria-label="${category.name}训练卡片">${items.map(drillCard).join('')}</ul>
