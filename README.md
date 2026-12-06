@@ -15,6 +15,8 @@ npm run preview
 
 在 [content/drills.mjs](content/drills.mjs) 中通过稳定 ID 补充动作。已有占位使用例如 `handling-1`，新增动作还需要 `categoryId` 和该分类下的 `group`。可填写 `title`、`slug`、`equipment`、`level`、`steps`、`tips` 及 `video`。步骤和提示均为字符串数组。替换占位时沿用 ID 可保留完成记录。
 
+投篮专项分类采用《投篮专项训练动作库 V2.2》，索引位于 [content/shooting.mjs](content/shooting.mjs)。补充教学步骤或视频时，在 `records` 中使用对应稳定 ID，例如 `shooting-01-01`、`shooting-s01` 或 `shooting-t01`。设备和节奏按原词匹配，教练端的 1／2／3 级对应基础／进阶／动态。
+
 | 媒体来源 | `video` 字段 |
 | --- | --- |
 | B 站 | `{ provider: 'bilibili', id: '视频BV号' }` |

@@ -1,23 +1,25 @@
 import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { categories, categoryPage, drillPage, drillTitle, drillUrl, drills, home } from '../site.mjs';
+import { categories, categoryPage, coachPage, drillPage, drillTitle, drillUrl, drills, home } from '../site.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 const template = await readFile(resolve(root, 'index.html'), 'utf8');
 
-export function page(title, content, { noindex = false, homeNav = false } = {}) {
+export function page(title, content, { noindex = false, homeNav = false, coachNav = false } = {}) {
   const fields = {
     title, content,
     robots: noindex ? '<meta name="robots" content="noindex,follow">' : '',
     homeNav: homeNav ? ' aria-current="page"' : '',
+    coachNav: coachNav ? ' aria-current="page"' : '',
   };
-  return template.replace(/\{\{(title|content|robots|homeNav)\}\}/g, (_, field) => fields[field]);
+  return template.replace(/\{\{(title|content|robots|homeNav|coachNav)\}\}/g, (_, field) => fields[field]);
 }
 
 export async function buildFiles() {
   const files = new Map([
     ['index.html', page('篮球训练库', home(), { homeNav: true })],
+    ['coach/index.html', page('教练端动作选项表', coachPage(), { coachNav: true })],
     ['404.html', page('页面未找到', '<section class="page-intro"><h1>页面未找到</h1><a class="more-link" href="/">返回训练库 ↗</a></section>', { noindex: true })],
   ]);
   for (const category of categories) {

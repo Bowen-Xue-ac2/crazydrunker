@@ -45,6 +45,68 @@ function updateProgress() {
   button.textContent = isComplete ? '✓ 已完成 · 撤销' : '标记为已完成';
 }
 
+function setupLibraryFilters() {
+  const form = document.querySelector('[data-library-filters]');
+  if (!form) return;
+  const library = form.closest('.shooting-library');
+  const sections = library.querySelectorAll('[data-library-section]');
+  const count = form.querySelector('[data-match-count]');
+
+  function applyFilters() {
+    const equipment = form.elements.equipment.value;
+    const tempo = form.elements.tempo.value;
+    let shown = 0;
+    for (const section of sections) {
+      let sectionCount = 0;
+      for (const group of section.querySelectorAll('[data-library-group]')) {
+        let groupCount = 0;
+        for (const item of group.querySelectorAll('[data-library-item]')) {
+          item.hidden = !item.dataset.equipment.includes(equipment) || !item.dataset.tempo.includes(tempo);
+          if (!item.hidden) groupCount += 1;
+        }
+        group.hidden = groupCount === 0;
+        sectionCount += groupCount;
+      }
+      section.hidden = sectionCount === 0;
+      shown += sectionCount;
+    }
+    count.textContent = shown ? `${shown} 项动作` : '没有符合条件的动作';
+  }
+
+  form.hidden = false;
+  form.addEventListener('change', applyFilters);
+  form.addEventListener('reset', () => setTimeout(applyFilters, 0));
+  applyFilters();
+}
+
+function setupCoachChoices() {
+  for (const select of document.querySelectorAll('[data-coach-slot]')) {
+    const key = `halfcourt-coach-${select.dataset.coachSlot}`;
+    const link = select.parentElement.querySelector('[data-coach-detail]');
+    const update = () => {
+      link.hidden = !select.value;
+      if (select.value) link.href = select.value;
+      else link.removeAttribute('href');
+    };
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved && Array.from(select.options).some(option => option.value === saved)) select.value = saved;
+    } catch {
+      // Choices remain usable without browser storage.
+    }
+    select.addEventListener('change', () => {
+      try {
+        if (select.value) localStorage.setItem(key, select.value);
+        else localStorage.removeItem(key);
+      } catch {
+        // Keep the current selection when storage is unavailable.
+      }
+      update();
+    });
+    update();
+  }
+}
+
 document.querySelector('[data-complete]')?.addEventListener('click', event => {
   const id = event.currentTarget.dataset.complete;
   const isComplete = !completed.has(id);
@@ -88,4 +150,6 @@ if (video) {
   if (video.error) showVideoError();
 }
 setupRails();
+setupLibraryFilters();
+setupCoachChoices();
 updateProgress();

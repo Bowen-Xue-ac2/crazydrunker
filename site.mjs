@@ -1,10 +1,12 @@
 import { categories } from './content/categories.mjs';
 import { records } from './content/drills.mjs';
+import { releases, shootingSeries } from './content/shooting.mjs';
 
 const formatNumber = number => String(number).padStart(2, '0');
 const categoryUrl = category => `/categories/${category.id}/`;
 export const drillUrl = drill => `/drills/${drill.slug || drill.id}/`;
-const categoryDrills = category => drills.filter(drill => drill.category === category);
+const categoryDrills = category => drills.filter(drill => drill.category === category &&
+  (category.id !== 'shooting' || drill.sourceCode || drill.title));
 export const drillTitle = drill => escape(drill.title || `待补充训练 ${formatNumber(drill.number)}`);
 
 const characters = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -17,8 +19,32 @@ const slots = categories.flatMap(category => Array.from({ length: 5 }, (_, index
     group: records[id]?.group || category.groups[index % category.groups.length] };
 }));
 
-const extra = Object.entries(records).filter(([id]) => !slots.some(slot => slot.id === id));
-export const drills = [...slots, ...extra.map(([id, record], index) => ({
+const shooting = categories.find(category => category.id === 'shooting');
+const libraries = { release: '拉伸放松库', joint: '关节功能训练库', technique: '投篮技术专项库' };
+const levels = ['基础', '进阶', '动态'];
+const equipmentChoices = ['徒手', '弹力带', '杠铃', '哑铃', '泡沫轴'];
+const tempoChoices = ['等长', '匀速', '爆发', '自由落体', '快速离心向心转换'];
+
+function shootingDrill(sourceCode, details) {
+  const id = `shooting-${sourceCode.toLowerCase()}`;
+  return { ...details, ...records[id], id, sourceCode, category: shooting };
+}
+
+const sourceDrills = [
+  ...releases.map(([code, area, method, emphasis]) => shootingDrill(code, {
+    title: `${area}放松`, group: area, library: 'release', method,
+    equipment: method.includes('泡沫轴') ? '泡沫轴' : undefined,
+    emphasis: emphasis === '—' ? undefined : emphasis,
+  })),
+  ...shootingSeries.flatMap(([series, group, entries]) => entries.map(([code, title, level, detail, equipment]) => {
+    const joint = series.startsWith('2.');
+    return shootingDrill(code, { title, group, series, level, library: joint ? 'joint' : 'technique',
+      ...(joint ? { tempo: detail, equipment } : { purpose: detail }) });
+  })),
+];
+const sourceIds = new Set(sourceDrills.map(drill => drill.id));
+const extra = Object.entries(records).filter(([id]) => !sourceIds.has(id) && !slots.some(slot => slot.id === id));
+export const drills = [...slots, ...sourceDrills, ...extra.map(([id, record], index) => ({
   ...record,
   id,
   number: index + 6,
@@ -29,10 +55,17 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const routes = new Set();
 for (const drill of drills) {
   if (!slugPattern.test(drill.id) || !slugPattern.test(drill.slug || drill.id) ||
-      !drill.category?.groups.includes(drill.group) || routes.has(drillUrl(drill))) {
+      !drill.category || (!drill.sourceCode && !drill.category.groups.includes(drill.group)) ||
+      routes.has(drillUrl(drill))) {
     throw new Error(`Invalid category, group or duplicate route for drill ${drill.id}`);
   }
   routes.add(drillUrl(drill));
+}
+
+function levelLabel(drill) {
+  return Number.isInteger(drill.level) && levels[drill.level - 1]
+    ? `${drill.level} 级 · ${levels[drill.level - 1]}`
+    : drill.level || '未注明';
 }
 
 function contentList(items, tag) {
@@ -88,11 +121,11 @@ function drillCard(drill) {
     <a href="${drillUrl(drill)}">
       <span class="card-cover">
         <span class="cover-court" aria-hidden="true"></span>
-        <span class="cover-number" aria-hidden="true">${formatNumber(drill.number)}</span>
+        <span class="cover-number" aria-hidden="true">${drill.sourceCode || formatNumber(drill.number)}</span>
         <span class="card-done" hidden>✓ 已完成</span>
       </span>
       <span class="card-body">
-        <span><strong>${drillTitle(drill)}</strong><small>${drill.group}</small></span>
+        <span><strong>${drillTitle(drill)}</strong><small>${escape(drill.group)}</small></span>
         <span class="card-arrow" aria-hidden="true">↗</span>
       </span>
     </a>
@@ -101,6 +134,9 @@ function drillCard(drill) {
 
 function categoryRail(category) {
   const items = categoryDrills(category);
+  const featured = category === shooting
+    ? Object.keys(libraries).flatMap(library => items.filter(drill => drill.library === library).slice(0, 2))
+    : items;
   return `<section class="rail-section theme-${category.color}" aria-labelledby="section-${category.id}">
     <div class="section-top">
       <div>
@@ -113,7 +149,7 @@ function categoryRail(category) {
         <button type="button" class="rail-button" data-direction="1" aria-label="向右浏览${category.name}训练" hidden>→</button>
       </div>
     </div>
-    <ul class="drill-rail" tabindex="0" aria-label="${category.name}训练卡片">${items.map(drillCard).join('')}</ul>
+    <ul class="drill-rail" tabindex="0" aria-label="${category.name}训练卡片">${featured.map(drillCard).join('')}</ul>
     ${category.id === 'recovery' ? '' : `<details class="all-drills">
       <summary>全部训练 <span>(${items.length})</span></summary>
       <ul>${items.map(drill => `<li><a href="${drillUrl(drill)}">${drillTitle(drill)}</a></li>`).join('')}</ul>
@@ -154,21 +190,122 @@ export function categoryPage(category) {
     <p>${category.goal}</p>
   </section>
   <nav class="chips page-chips" aria-label="切换训练分类">${categoryLinks(category)}</nav>
-  <div class="group-list">${category.groups.map(group => `<section class="drill-group">
+  ${category === shooting ? shootingLibrary(items) : `<div class="group-list">${category.groups.map(group => `<section class="drill-group">
     <h2>${group}</h2>
     <ul class="drill-grid">${items.filter(drill => drill.group === group).map(drillCard).join('')}</ul>
-  </section>`).join('')}</div>`;
+  </section>`).join('')}</div>`}`;
+}
+
+function filterSelect(name, label, choices) {
+  return `<label>${label}<select name="${name}">
+    <option value="">全部</option>
+    ${choices.map(choice => `<option>${choice}</option>`).join('')}
+  </select></label>`;
+}
+
+function shootingLibrary(items) {
+  const sections = Object.entries(libraries).map(([library, label]) => ({
+    label, library, groups: library === 'release' ? [[null, '按部位']]
+      : shootingSeries.filter(([series]) => series.startsWith(library === 'joint' ? '2.' : '3.')),
+  }));
+  const unclassified = items.filter(drill => !drill.library);
+  if (unclassified.length) sections.push({ label: '其他投篮训练', library: undefined, groups: [[null, '其他']] });
+  return `<section class="shooting-library" aria-label="投篮专项训练动作库">
+    <form class="library-filters" data-library-filters hidden>
+      ${filterSelect('equipment', '训练设备', equipmentChoices)}
+      ${filterSelect('tempo', '训练节奏', tempoChoices)}
+      <button class="secondary" type="reset">清除筛选</button>
+      <p data-match-count role="status"></p>
+    </form>
+    ${sections.map(({ label, library, groups }) => `<section class="library-section" data-library-section>
+      <h2>${label}</h2>
+      ${groups.map(([series, group]) => `<section class="library-group" data-library-group>
+        <h3>${group}</h3>
+        <ul class="library-list">${items.filter(drill => drill.library === library && (!series || drill.series === series)).map(drill => `
+          <li data-library-item data-equipment="${escape(drill.equipment || '')}" data-tempo="${escape(drill.tempo || '')}">
+            <a href="${drillUrl(drill)}"><small>${drill.sourceCode || ''}</small> ${drillTitle(drill)}</a>
+            <span>${escape([drill.level ? levelLabel(drill) : null, drill.equipment, drill.tempo].filter(Boolean).join(' / '))}</span>
+          </li>`).join('')}</ul>
+      </section>`).join('')}
+    </section>`).join('')}
+  </section>`;
+}
+
+function coachCell(series, group, level) {
+  const options = sourceDrills.filter(drill => drill.series === series && drill.level === level);
+  if (!options.length) return '<td class="empty-copy">未收录</td>';
+  return `<td>
+    <select data-coach-slot="${series}-${level}" aria-label="${group} ${level}级动作">
+      <option value="">选择动作</option>
+      ${options.map(drill => `<option value="${drillUrl(drill)}">${drill.sourceCode} · ${drillTitle(drill)}</option>`).join('')}
+    </select>
+    <a class="more-link" data-coach-detail hidden>查看动作 ↗</a>
+  </td>`;
+}
+
+export function coachPage() {
+  return `${crumbs({ title: '教练端' })}
+    <section class="page-intro theme-blue">
+      <h1>教练端动作选项表</h1>
+      <p>按部位或投篮系列选择动作。选项保存在当前浏览器。</p>
+    </section>
+    ${[['2.', '关节功能训练'], ['3.', '投篮技术专项']].map(([prefix, label]) => `
+      <section class="library-section">
+        <h2>${label}</h2>
+        <div class="coach-scroll" tabindex="0" role="region" aria-label="${label}动作表">
+          <table class="coach-table">
+            <caption>${label}等级。投篮技术专项采用原清单建议等级。</caption>
+            <thead><tr><th scope="col">部位或系列</th>${levels.map((label, index) => `<th scope="col">${index + 1} 级 · ${label}</th>`).join('')}</tr></thead>
+            <tbody>${shootingSeries.filter(([series]) => series.startsWith(prefix)).map(([series, group]) => `
+              <tr><th scope="row">${group}</th>${levels.map((_, index) => coachCell(series, group, index + 1)).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>`).join('')}
+    <noscript>启用 JavaScript 后可以保存并打开选中的动作。</noscript>`;
+}
+
+function releaseRecommendations(drill) {
+  if (drill.library === 'release') return '';
+  const series = drill.series?.match(/^\d\.\d+/)?.[0];
+  const bySeries = {
+    '2.1': ['S01', 'S02'],
+    '2.2': ['S01', 'S02'],
+    '2.3': ['S01', 'S02', 'S03'],
+    '2.4': ['S02', 'S03', 'S05'],
+    '2.5': ['S02', 'S04', 'S05'],
+    '2.6': ['S02', 'S04', 'S05'],
+    '2.7': ['S03', 'S04', 'S05'],
+    '2.8': ['S05', 'S06'],
+    '2.9': ['S07', 'S09', 'S10'],
+    '2.10': ['S07', 'S10', 'S11'],
+    '2.11': ['S01', 'S02', 'S05'],
+    '2.12': ['S01', 'S02', 'S05'],
+    '3.1': ['S01', 'S03', 'S05'],
+    '3.2': ['S09', 'S10', 'S11'],
+    '3.3': ['S01', 'S05', 'S09'],
+  };
+  const ids = bySeries[series] || ['S01', 'S05', 'S09'];
+  const options = sourceDrills.filter(item => ids.includes(item.sourceCode));
+  return `<details class="prep-card" open>
+    <summary>训练前放松</summary>
+    <p>先做以下部位的放松，再进入正式动作。</p>
+    <ul>${options.map(item => `<li><a href="${drillUrl(item)}">${drillTitle(item)}</a></li>`).join('')}</ul>
+  </details>`;
 }
 
 export function drillPage(drill, { localPreview = false } = {}) {
   const { category } = drill;
   const title = drillTitle(drill);
-  const related = categoryDrills(category).filter(item => item.id !== drill.id);
+  const related = categoryDrills(category).filter(item => item.id !== drill.id &&
+    (!drill.library || (item.library === drill.library &&
+      (!drill.series || item.series === drill.series)))).slice(0, 5);
   return `${crumbs({ title: category.name + '训练', href: categoryUrl(category) }, { title })}
   <section class="page-intro theme-${category.color}">
-    <p class="eyebrow"><span aria-hidden="true"></span> ${category.name} · ${drill.group}</p>
+    <p class="eyebrow"><span aria-hidden="true"></span> ${escape([category.name, drill.group, drill.sourceCode].filter(Boolean).join(' · '))}</p>
     <h1>${title}</h1>
   </section>
+  ${releaseRecommendations(drill)}
   <div class="detail-layout">
     <div>
       ${videoPanel(drill, localPreview)}
@@ -182,7 +319,16 @@ export function drillPage(drill, { localPreview = false } = {}) {
     <aside class="detail-sidebar">
       <section class="detail-box">
         <h2>训练信息</h2>
-        <dl class="meta-list"><div><dt>器材</dt><dd>${escape(drill.equipment || '待补充')}</dd></div><div><dt>难度</dt><dd>${escape(drill.level || '待补充')}</dd></div></dl>
+        <dl class="meta-list">
+          ${[
+            ['训练设备', drill.equipment || '未注明'],
+            ['训练节奏', drill.tempo || '未注明'],
+            ['动作等级', levelLabel(drill)],
+            ['放松方式', drill.method],
+            ['动作重点', drill.emphasis],
+            ['训练目的', drill.purpose],
+          ].filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}
+        </dl>
         <button class="primary complete-button" aria-pressed="false" data-complete="${drill.id}" disabled>标记为已完成</button>
       </section>
       <section class="detail-box">
